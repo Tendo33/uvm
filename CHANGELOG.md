@@ -7,6 +7,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.3.5] — 2026-11-30
+
+### Changed
+- Every document is linked from the README, and screenshots live in one directory.
+- `init` and `scan` are documented in both README editions.
+
+---
+
 ## [1.3.4] — 2026-11-18
 
 ### Changed

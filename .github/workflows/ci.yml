@@ -27,6 +27,19 @@ jobs:
             install.sh \
             uninstall.sh \
             completions/uvm.bash
+      - name: Ban SC2059 and unexplained ShellCheck suppressions
+        run: |
+          files="bin lib install.sh uninstall.sh completions"
+          # Colors are passed as %s arguments; a printf format never carries variables.
+          if grep -rnE 'shellcheck disable=[A-Z0-9,]*SC2059' $files; then
+            echo "::error::Use a constant printf format instead of disabling SC2059."
+            exit 1
+          fi
+          # Every suppression states its reason after a second '#'.
+          if grep -rnE 'shellcheck disable=[A-Z0-9,]+[[:space:]]*$' $files; then
+            echo "::error::Add '# <reason>' after the shellcheck directive."
+            exit 1
+          fi
 
   syntax:
     name: Syntax Check (${{ matrix.os }})

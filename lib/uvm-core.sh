@@ -6,13 +6,13 @@ source "${SCRIPT_DIR}/uvm-config.sh"
 
 # Color output — only when stdout is a real terminal.
 if [ -t 1 ]; then
-    _UVM_RESET='\033[0m'
-    _UVM_BOLD='\033[1m'
-    _UVM_GREEN='\033[0;32m'
-    _UVM_YELLOW='\033[1;33m'
-    _UVM_BLUE='\033[0;34m'
-    _UVM_CYAN='\033[0;36m'
-    _UVM_DIM='\033[2m'
+    _UVM_RESET=$'\033[0m'
+    _UVM_BOLD=$'\033[1m'
+    _UVM_GREEN=$'\033[0;32m'
+    _UVM_YELLOW=$'\033[1;33m'
+    _UVM_BLUE=$'\033[0;34m'
+    _UVM_CYAN=$'\033[0;36m'
+    _UVM_DIM=$'\033[2m'
 else
     _UVM_RESET=''
     _UVM_BOLD=''
@@ -284,8 +284,7 @@ uvm_rename() {
         -F "${old_name}" . 2>/dev/null | grep -F '.uvmrc' || true)
     if [ -n "$uvmrc_hits" ]; then
         echo ""
-        # shellcheck disable=SC2059
-        printf "${_UVM_YELLOW}Warning: .uvmrc files still reference '${old_name}':${_UVM_RESET}\n" >&2
+        printf "%sWarning: .uvmrc files still reference '%s':%s\n" "$_UVM_YELLOW" "$old_name" "$_UVM_RESET" >&2
         printf '%s\n' "$uvmrc_hits" | sed 's/^/  /' >&2
         echo "  Update them to '${new_name}' to keep auto-activation working." >&2
     fi
@@ -999,29 +998,21 @@ uvm_print_env_entry() {
     # col_width is optional (5th arg); defaults to 20 for callers that don't pass it
     local col_width="${5:-20}"
     local marker="  "
-    local name_fmt
-
-    name_fmt="%-${col_width}s"
 
     if [ "${VIRTUAL_ENV:-}" = "$env_path" ]; then
         # Green bold name + arrow marker for active environment
-        # shellcheck disable=SC2059
-        printf "${_UVM_GREEN}${_UVM_BOLD}* ${name_fmt}${_UVM_RESET}" "$env_name"
+        printf '%s* %-*s%s' "${_UVM_GREEN}${_UVM_BOLD}" "$col_width" "$env_name" "$_UVM_RESET"
     else
-        # shellcheck disable=SC2059
-        printf "${_UVM_DIM}${marker}${_UVM_RESET}${name_fmt}" "$env_name"
+        printf '%s%s%s%-*s' "$_UVM_DIM" "$marker" "$_UVM_RESET" "$col_width" "$env_name"
     fi
 
-    # shellcheck disable=SC2059
-    printf "  ${_UVM_CYAN}Python %-9s${_UVM_RESET}" "${python_version:-unknown}"
+    printf '  %sPython %-9s%s' "$_UVM_CYAN" "${python_version:-unknown}" "$_UVM_RESET"
 
     if [ "${UVM_LIST_SHOW_ALL:-false}" = true ]; then
-        # shellcheck disable=SC2059
-        printf "  ${_UVM_DIM}%-11s${_UVM_RESET}" "$source_label"
+        printf '  %s%-11s%s' "$_UVM_DIM" "$source_label" "$_UVM_RESET"
     fi
 
-    # shellcheck disable=SC2059
-    printf "  ${_UVM_DIM}%s${_UVM_RESET}\n" "$env_path"
+    printf '  %s%s%s\n' "$_UVM_DIM" "$env_path" "$_UVM_RESET"
 }
 
 uvm_list() {
@@ -1108,8 +1099,7 @@ ${env_name}"
     col_width=$((col_width + 2))
 
     # --- Output ---
-    # shellcheck disable=SC2059
-    printf "${_UVM_BOLD}Available environments:${_UVM_RESET}\n\n"
+    printf '%sAvailable environments:%s\n\n' "$_UVM_BOLD" "$_UVM_RESET"
 
     if [ "${#_entry_names[@]}" -eq 0 ]; then
         echo "  No environments found"
@@ -1228,68 +1218,51 @@ uvm_doctor() {
     local warn="${_UVM_YELLOW}WARN${_UVM_RESET}"
     local info="${_UVM_BLUE}--${_UVM_RESET}"
 
-    # shellcheck disable=SC2059
-    printf "\n${_UVM_BOLD}UVM doctor${_UVM_RESET}\n"
+    printf '\n%sUVM doctor%s\n' "$_UVM_BOLD" "$_UVM_RESET"
     printf '%0.s─' {1..40}; echo
 
-    # --- Installation ---
-    # shellcheck disable=SC2059
-    printf "\n${_UVM_BOLD}Installation${_UVM_RESET}\n"
+    printf '\n%sInstallation%s\n' "$_UVM_BOLD" "$_UVM_RESET"
     printf "  Platform          : %s\n" "$(uvm_detect_platform)"
     printf "  Shell             : %s\n" "$(detect_shell)"
     if [ "$path_status" = "present" ]; then
-        # shellcheck disable=SC2059
-        printf "  PATH ~/.local/bin : [${ok}] present\n"
+        printf '  PATH ~/.local/bin : [%s] present\n' "$ok"
     else
-        # shellcheck disable=SC2059
-        printf "  PATH ~/.local/bin : [${warn}] MISSING\n"
+        printf '  PATH ~/.local/bin : [%s] MISSING\n' "$warn"
         printf "    Fix: add 'export PATH=\"\${HOME}/.local/bin:\$PATH\"' to %s\n" "$shell_rc"
         printf "         or rerun: bash install.sh -y\n"
     fi
     if [ "$uv_status" = "missing" ]; then
-        # shellcheck disable=SC2059
-        printf "  uv                : [${warn}] NOT FOUND\n"
+        printf '  uv                : [%s] NOT FOUND\n' "$warn"
         printf "    Fix: https://docs.astral.sh/uv/getting-started/installation/\n"
     else
-        # shellcheck disable=SC2059
-        printf "  uv                : [${ok}] %s\n" "$uv_status"
+        printf '  uv                : [%s] %s\n' "$ok" "$uv_status"
     fi
 
-    # --- Configuration ---
-    # shellcheck disable=SC2059
-    printf "\n${_UVM_BOLD}Configuration${_UVM_RESET}\n"
+    printf '\n%sConfiguration%s\n' "$_UVM_BOLD" "$_UVM_RESET"
     printf "  UVM_HOME          : %s\n" "$(uvm_get_home)"
     printf "  envs dir          : %s\n" "$(uvm_get_default_envs_dir)"
     printf "  UV config file    : %s\n" "$(uvm_get_uv_config_file)"
     if [ "$mirror_status" = "configured" ]; then
-        # shellcheck disable=SC2059
-        printf "  Mirror block      : [${ok}] configured\n"
+        printf '  Mirror block      : [%s] configured\n' "$ok"
     else
-        # shellcheck disable=SC2059
-        printf "  Mirror block      : [${info}] not configured (optional)\n"
+        printf '  Mirror block      : [%s] not configured (optional)\n' "$info"
         printf "    To add: uvm config mirror set <url>\n"
     fi
     if stale_mirror_file=$(uvm_get_stale_mirror_config_file); then
-        # shellcheck disable=SC2059
-        printf "  Stale mirror      : [${warn}] %s (ignored by uv)\n" "$stale_mirror_file"
+        printf '  Stale mirror      : [%s] %s (ignored by uv)\n' "$warn" "$stale_mirror_file"
         printf "    Fix: uvm config mirror set <url>  (or: uvm config mirror remove)\n"
     fi
 
-    # --- Shell integration ---
-    # shellcheck disable=SC2059
-    printf "\n${_UVM_BOLD}Shell integration${_UVM_RESET}\n"
+    printf '\n%sShell integration%s\n' "$_UVM_BOLD" "$_UVM_RESET"
     printf "  Shell RC          : %s\n" "$shell_rc"
     if [ "$hook_status" = "configured" ]; then
-        # shellcheck disable=SC2059
-        printf "  Shell hook        : [${ok}] configured\n"
+        printf '  Shell hook        : [%s] configured\n' "$ok"
     else
-        # shellcheck disable=SC2059
-        printf "  Shell hook        : [${warn}] MISSING\n"
+        printf '  Shell hook        : [%s] MISSING\n' "$warn"
         printf "    Fix: uvm repair && source %s\n" "$shell_rc"
     fi
     if [ -n "${VIRTUAL_ENV:-}" ]; then
-        # shellcheck disable=SC2059
-        printf "  Active env        : ${_UVM_GREEN}%s${_UVM_RESET}\n" "$VIRTUAL_ENV"
+        printf '  Active env        : %s%s%s\n' "$_UVM_GREEN" "$VIRTUAL_ENV" "$_UVM_RESET"
     else
         printf "  Active env        : none\n"
     fi
@@ -1299,16 +1272,13 @@ uvm_doctor() {
         printf "  Auto activated    : no\n"
     fi
     if [ -n "${UVM_UNTRUSTED_LOCAL_ENV:-}" ]; then
-        # shellcheck disable=SC2059
-        printf "  Local .venv trust : [${warn}] REQUIRED (%s)\n" "$UVM_UNTRUSTED_LOCAL_ENV"
+        printf '  Local .venv trust : [%s] REQUIRED (%s)\n' "$warn" "$UVM_UNTRUSTED_LOCAL_ENV"
         printf "    Fix: review first, then run: uvm trust '%s'\n" "$UVM_UNTRUSTED_LOCAL_ENV"
     else
         printf "  Local .venv trust : no pending environment\n"
     fi
 
-    # --- Metadata ---
-    # shellcheck disable=SC2059
-    printf "\n${_UVM_BOLD}Metadata${_UVM_RESET}\n"
+    printf '\n%sMetadata%s\n' "$_UVM_BOLD" "$_UVM_RESET"
     printf "  Records           : %s\n" "$(uvm_count_metadata_records)"
     echo
 }
@@ -1364,32 +1334,25 @@ uvm_status() {
         return 0
     fi
 
-    # shellcheck disable=SC2059
-    printf "${_UVM_BOLD}uvm status${_UVM_RESET}\n\n"
+    printf '%suvm status%s\n\n' "$_UVM_BOLD" "$_UVM_RESET"
 
     if [ -n "${VIRTUAL_ENV:-}" ]; then
         local active_name="${UVM_ACTIVE_ENV:-${UVM_AUTO_ACTIVATED:-}}"
         if [ -n "$active_name" ]; then
-            # shellcheck disable=SC2059
-            printf "  Active env  : ${_UVM_GREEN}${_UVM_BOLD}%s${_UVM_RESET}${_UVM_DIM} (%s)${_UVM_RESET}\n" \
-                "$active_name" "$VIRTUAL_ENV"
+            printf '  Active env  : %s%s%s%s (%s)%s\n' \
+                "${_UVM_GREEN}${_UVM_BOLD}" "$active_name" "$_UVM_RESET" "$_UVM_DIM" "$VIRTUAL_ENV" "$_UVM_RESET"
         else
-            # shellcheck disable=SC2059
-            printf "  Active env  : ${_UVM_GREEN}%s${_UVM_RESET}\n" "$VIRTUAL_ENV"
+            printf '  Active env  : %s%s%s\n' "$_UVM_GREEN" "$VIRTUAL_ENV" "$_UVM_RESET"
         fi
         if [ -n "${UVM_AUTO_ACTIVATED:-}" ]; then
-            # shellcheck disable=SC2059
-            printf "  Source      : ${_UVM_DIM}auto (%s)${_UVM_RESET}\n" "${UVM_AUTO_PROJECT_ROOT:-unknown}"
+            printf '  Source      : %sauto (%s)%s\n' "$_UVM_DIM" "${UVM_AUTO_PROJECT_ROOT:-unknown}" "$_UVM_RESET"
         fi
     else
-        # shellcheck disable=SC2059
-        printf "  Active env  : ${_UVM_DIM}none${_UVM_RESET}\n"
+        printf '  Active env  : %snone%s\n' "$_UVM_DIM" "$_UVM_RESET"
     fi
 
-    # shellcheck disable=SC2059
-    printf "  Envs dir    : ${_UVM_DIM}%s${_UVM_RESET}\n" "$(uvm_get_default_envs_dir)"
-    # shellcheck disable=SC2059
-    printf "  Records     : ${_UVM_DIM}%s environment(s)${_UVM_RESET}\n" "$(uvm_count_metadata_records)"
+    printf '  Envs dir    : %s%s%s\n' "$_UVM_DIM" "$(uvm_get_default_envs_dir)" "$_UVM_RESET"
+    printf '  Records     : %s%s environment(s)%s\n' "$_UVM_DIM" "$(uvm_count_metadata_records)" "$_UVM_RESET"
     echo
 }
 

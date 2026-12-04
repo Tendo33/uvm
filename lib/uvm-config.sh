@@ -289,6 +289,14 @@ uvm_json_escape() {
     local index=0
     local length=${#value}
 
+    # Ordinary paths and versions need only two substitutions. Keep the
+    # character loop for values containing JSON control characters.
+    if [[ "$value" != *[$'\001'-$'\037']* ]]; then
+        result="${value//\\/\\\\}"
+        result="${result//\"/\\\"}"
+        index="$length"
+    fi
+
     while [ "$index" -lt "$length" ]; do
         char="${value:$index:1}"
         # shellcheck disable=SC1003 # The case pattern is a literal backslash.
@@ -302,7 +310,7 @@ uvm_json_escape() {
             $'\t') result="${result}\\t" ;;
             *)
                 printf -v code '%d' "'$char"
-                if [ "$code" -lt 32 ]; then
+                if [ "$code" -ge 0 ] && [ "$code" -lt 32 ]; then
                     printf -v escaped '\\u%04x' "$code"
                     result="${result}${escaped}"
                 else
@@ -313,7 +321,11 @@ uvm_json_escape() {
         index=$((index + 1))
     done
 
-    printf '%s' "$result"
+    if [ -n "${2:-}" ]; then
+        printf -v "$2" '%s' "$result"
+    else
+        printf '%s' "$result"
+    fi
 }
 
 uvm_version_is_at_least() {
@@ -372,7 +384,7 @@ uvm_is_valid_uv_env() {
 
     [ -d "$env_path" ] || return 1
     [ -f "${env_path}/pyvenv.cfg" ] || return 1
-    uvm_env_activate_script "$env_path" >/dev/null 2>&1
+    [ -f "$env_path/bin/activate" ] || [ -f "$env_path/Scripts/activate" ]
 }
 
 get_env_python_version() {
@@ -435,10 +447,12 @@ uvm_record_file_path() {
 
 uvm_load_env_record() {
     local env_name="$1"
-    local record_file
-    local line key value
+    _uvm_load_env_record_file "$(uvm_record_file_path "$env_name")"
+}
 
-    record_file=$(uvm_record_file_path "$env_name")
+_uvm_load_env_record_file() {
+    local record_file="$1"
+    local line key value
     [ -f "$record_file" ] || return 1
 
     unset UVM_RECORD_NAME UVM_RECORD_PATH UVM_RECORD_PYTHON UVM_RECORD_CREATED
@@ -606,7 +620,12 @@ init_uvm_config() {
     uvm_home=$(uvm_get_home)
     config_file=$(uvm_get_config_file)
 
-    mkdir -p "$uvm_home" "$(uvm_get_env_records_dir)" "$(uvm_get_lock_root)"
+    local records_dir="$uvm_home/envs.d"
+    local lock_root
+    lock_root=$(uvm_get_lock_root)
+    if [ ! -d "$records_dir" ] || [ ! -d "$lock_root" ]; then
+        mkdir -p "$records_dir" "$lock_root" || return 1
+    fi
 
     if [ ! -f "$config_file" ]; then
         uvm_write_config_value UVM_ENVS_DIR "$(uvm_get_default_envs_dir)" || return 1
@@ -625,7 +644,8 @@ uvm_list_record_names() {
 
     for record_file in "$records_dir"/*.env; do
         [ -f "$record_file" ] || continue
-        basename "$record_file" .env
+        record_file="${record_file##*/}"
+        printf '%s\n' "${record_file%.env}"
     done
 }
 
@@ -657,15 +677,16 @@ scan_and_register_envs() {
     local registered_count=0
     local env_dir
     local env_name
-    local python_version
+    local python_version created_at
 
     init_uvm_config || return 1
     [ -d "$scan_dir" ] || return 0
 
     uvm_acquire_metadata_lock || return 1
+    created_at=$(uvm_get_iso_timestamp)
     for env_dir in "$scan_dir"/*; do
         [ -d "$env_dir" ] || continue
-        env_name=$(basename "$env_dir")
+        env_name="${env_dir##*/}"
 
         case "$env_name" in
             .*|desktop.ini|*.ico)
@@ -679,7 +700,7 @@ scan_and_register_envs() {
 
         if uvm_is_valid_uv_env "$env_dir"; then
             python_version=$(get_env_python_version "$env_dir")
-            uvm_write_env_record_unlocked "$env_name" "$env_dir" "$python_version" "$(uvm_get_iso_timestamp)"
+            uvm_write_env_record_unlocked "$env_name" "$env_dir" "$python_version" "$created_at"
             registered_count=$((registered_count + 1))
         fi
     done
@@ -691,7 +712,6 @@ scan_and_register_envs() {
 uvm_prune_invalid_records() {
     local records_dir
     local record_file
-    local env_name
 
     records_dir=$(uvm_get_env_records_dir)
     [ -d "$records_dir" ] || return 0
@@ -699,8 +719,7 @@ uvm_prune_invalid_records() {
     uvm_acquire_metadata_lock || return 1
     for record_file in "$records_dir"/*.env; do
         [ -f "$record_file" ] || continue
-        env_name=$(basename "$record_file" .env)
-        if ! uvm_load_env_record "$env_name" || ! uvm_is_valid_uv_env "$UVM_RECORD_PATH"; then
+        if ! _uvm_load_env_record_file "$record_file" || ! uvm_is_valid_uv_env "$UVM_RECORD_PATH"; then
             rm -f "$record_file"
         fi
     done

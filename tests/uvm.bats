@@ -151,6 +151,22 @@ load_completion_script() {
     [ -f "${UVM_HOME}/envs.d/env-b.env" ]
 }
 
+@test "list keeps distinct managed and discovered names that differ only by case" {
+    make_fake_env "${TEST_HOME}/custom-demo"
+    make_fake_env "${UVM_ENVS_DIR}/demo"
+    add_env_record "Demo" "${TEST_HOME}/custom-demo" "3.12.1"
+
+    run uvm_list
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"${TEST_HOME}/custom-demo"* ]]
+    [[ "$output" == *"${UVM_ENVS_DIR}/demo"* ]]
+
+    run uvm_list --json
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"name":"Demo"'* ]]
+    [[ "$output" == *'"name":"demo"'* ]]
+}
+
 @test "uvm_run executes command inside named environment without polluting current shell" {
     init_uvm_config
     make_fake_env "${UVM_ENVS_DIR}/runenv"

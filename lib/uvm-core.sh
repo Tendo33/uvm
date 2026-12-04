@@ -1016,7 +1016,8 @@ uvm_print_env_entry() {
 }
 
 uvm_list() {
-    local seen_names=""
+    local records_dir envs_dir record_file
+    local managed_names=$'\n'
     local env_name
     local env_path
     local env_dir
@@ -1055,34 +1056,35 @@ uvm_list() {
     fi
 
     # --- Pass 1: collect all valid entries ---
-    for env_name in $(uvm_list_record_names); do
-        if uvm_load_env_record "$env_name" && uvm_is_valid_uv_env "$UVM_RECORD_PATH"; then
+    records_dir=$(uvm_get_env_records_dir)
+    envs_dir=$(uvm_get_default_envs_dir)
+    for record_file in "$records_dir"/*.env; do
+        [ -f "$record_file" ] || continue
+        env_name="${record_file##*/}"
+        env_name="${env_name%.env}"
+        if _uvm_load_env_record_file "$record_file" && uvm_is_valid_uv_env "$UVM_RECORD_PATH"; then
+            managed_names="$managed_names$env_name"$'\n'
             _entry_names+=("$env_name")
             _entry_paths+=("$UVM_RECORD_PATH")
             _entry_pythons+=("${UVM_RECORD_PYTHON:-unknown}")
             _entry_sources+=("managed")
-            seen_names="${seen_names}
-${env_name}"
         fi
     done
 
-    if [ -d "$(uvm_get_default_envs_dir)" ]; then
-        for env_dir in "$(uvm_get_default_envs_dir)"/*; do
+    if [ -d "$envs_dir" ]; then
+        for env_dir in "$envs_dir"/*; do
             [ -d "$env_dir" ] || continue
-            env_name=$(basename "$env_dir")
-            if printf '%s\n' "$seen_names" | grep -Fxq "$env_name"; then
-                continue
-            fi
-            if ! uvm_is_valid_env_name "$env_name"; then
-                continue
-            fi
+            env_name="${env_dir##*/}"
+            uvm_is_valid_env_name "$env_name" || continue
+            # Match the names emitted above, including their original case.
+            case "$managed_names" in
+                *$'\n'"$env_name"$'\n'*) continue ;;
+            esac
             if uvm_is_valid_uv_env "$env_dir"; then
                 _entry_names+=("$env_name")
                 _entry_paths+=("$env_dir")
                 _entry_pythons+=("$(get_env_python_version "$env_dir")")
                 _entry_sources+=("discovered")
-                seen_names="${seen_names}
-${env_name}"
             fi
         done
     fi
@@ -1126,38 +1128,45 @@ _uvm_list_json() {
     local env_name
     local env_path
     local env_dir
-    local seen_names=""
-    local active
+    local records_dir envs_dir record_file
+    local managed_names=$'\n'
+    local active json_name json_path json_python
 
     printf '[\n'
 
-    for env_name in $(uvm_list_record_names); do
-        if uvm_load_env_record "$env_name" && uvm_is_valid_uv_env "$UVM_RECORD_PATH"; then
+    records_dir=$(uvm_get_env_records_dir)
+    envs_dir=$(uvm_get_default_envs_dir)
+    for record_file in "$records_dir"/*.env; do
+        [ -f "$record_file" ] || continue
+        env_name="${record_file##*/}"
+        env_name="${env_name%.env}"
+        if _uvm_load_env_record_file "$record_file" && uvm_is_valid_uv_env "$UVM_RECORD_PATH"; then
+            managed_names="$managed_names$env_name"$'\n'
             env_path="$UVM_RECORD_PATH"
             active="false"
             [ "${VIRTUAL_ENV:-}" = "$env_path" ] && active="true"
             [ "$first" = true ] || printf ',\n'
             first=false
+            uvm_json_escape "$env_name" json_name
+            uvm_json_escape "$env_path" json_path
+            uvm_json_escape "${UVM_RECORD_PYTHON:-unknown}" json_python
             printf '  {"name":"%s","path":"%s","python":"%s","active":%s,"source":"managed"}' \
-                "$(uvm_json_escape "$env_name")" \
-                "$(uvm_json_escape "$env_path")" \
-                "$(uvm_json_escape "${UVM_RECORD_PYTHON:-unknown}")" \
+                "$json_name" \
+                "$json_path" \
+                "$json_python" \
                 "$active"
-            seen_names="${seen_names}
-${env_name}"
         fi
     done
 
-    if [ -d "$(uvm_get_default_envs_dir)" ]; then
-        for env_dir in "$(uvm_get_default_envs_dir)"/*; do
+    if [ -d "$envs_dir" ]; then
+        for env_dir in "$envs_dir"/*; do
             [ -d "$env_dir" ] || continue
-            env_name=$(basename "$env_dir")
-            if printf '%s\n' "$seen_names" | grep -Fxq "$env_name"; then
-                continue
-            fi
-            if ! uvm_is_valid_env_name "$env_name"; then
-                continue
-            fi
+            env_name="${env_dir##*/}"
+            uvm_is_valid_env_name "$env_name" || continue
+            # Match the names emitted above, including their original case.
+            case "$managed_names" in
+                *$'\n'"$env_name"$'\n'*) continue ;;
+            esac
             if uvm_is_valid_uv_env "$env_dir"; then
                 local py_ver
                 py_ver=$(get_env_python_version "$env_dir")
@@ -1165,13 +1174,14 @@ ${env_name}"
                 [ "${VIRTUAL_ENV:-}" = "$env_dir" ] && active="true"
                 [ "$first" = true ] || printf ',\n'
                 first=false
+                uvm_json_escape "$env_name" json_name
+                uvm_json_escape "$env_dir" json_path
+                uvm_json_escape "$py_ver" json_python
                 printf '  {"name":"%s","path":"%s","python":"%s","active":%s,"source":"discovered"}' \
-                    "$(uvm_json_escape "$env_name")" \
-                    "$(uvm_json_escape "$env_dir")" \
-                    "$(uvm_json_escape "$py_ver")" \
+                    "$json_name" \
+                    "$json_path" \
+                    "$json_python" \
                     "$active"
-                seen_names="${seen_names}
-${env_name}"
             fi
         done
     fi

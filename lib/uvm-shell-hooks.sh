@@ -60,8 +60,8 @@ _uvm_hook_get_env_path() {
     return 1
 }
 
-# Parent directory without forking `dirname`. Runs in the caller's shell on a
-# real string, so it beats a command substitution even for one level.
+# Write to a caller-local variable so each step of an upward walk stays in
+# the current shell.
 uvm_parent_dir() {
     local path="$1"
 
@@ -69,9 +69,14 @@ uvm_parent_dir() {
         path="${path%/}"
     done
     case "$path" in
-        */*) printf '%s' "${path%/*}" ;;
-        *) printf '%s' "" ;;
+        */*) path="${path%/*}" ;;
+        *) path="" ;;
     esac
+    if [ -n "${2:-}" ]; then
+        printf -v "$2" '%s' "$path"
+    else
+        printf '%s' "$path"
+    fi
 }
 
 uvm_find_upward_file() {
@@ -85,7 +90,7 @@ uvm_find_upward_file() {
             printf '%s/%s\n' "$current_dir" "$file_name"
             return 0
         fi
-        parent=$(uvm_parent_dir "$current_dir")
+        uvm_parent_dir "$current_dir" parent
         [ "$parent" = "$current_dir" ] && break
         current_dir="$parent"
         depth=$((depth + 1))
@@ -106,7 +111,7 @@ uvm_find_upward_local_env() {
             echo "$local_env"
             return 0
         fi
-        parent=$(uvm_parent_dir "$current_dir")
+        uvm_parent_dir "$current_dir" parent
         [ "$parent" = "$current_dir" ] && break
         current_dir="$parent"
         depth=$((depth + 1))
@@ -142,7 +147,7 @@ uvm_find_upward_targets() {
         if [ -n "$UVM_UPWARD_LOCAL_ENV" ] && [ -n "$found_file" ]; then
             break
         fi
-        parent=$(uvm_parent_dir "$current_dir")
+        uvm_parent_dir "$current_dir" parent
         [ "$parent" = "$current_dir" ] && break
         current_dir="$parent"
         depth=$((depth + 1))
@@ -169,7 +174,7 @@ uvm_detect_auto_activation_target() {
         if uvm_is_local_env_trusted "$local_env"; then
             UVM_AUTO_TARGET_PATH="$local_env"
             UVM_AUTO_TARGET_SOURCE="local"
-            UVM_AUTO_TARGET_ROOT="$(uvm_parent_dir "$UVM_AUTO_TARGET_PATH")"
+            uvm_parent_dir "$UVM_AUTO_TARGET_PATH" UVM_AUTO_TARGET_ROOT
             export UVM_AUTO_TARGET_PATH UVM_AUTO_TARGET_SOURCE UVM_AUTO_TARGET_ROOT
             return 0
         fi
@@ -178,7 +183,8 @@ uvm_detect_auto_activation_target() {
     fi
 
     if [ -n "$uvmrc_file" ]; then
-        env_name=$(head -n 1 "$uvmrc_file" | tr -d '[:space:]')
+        IFS= read -r env_name < "$uvmrc_file" || true
+        env_name="${env_name//[[:space:]]/}"
         if ! uvm_is_valid_env_name "$env_name"; then
             echo "Warning: Invalid environment name in ${uvmrc_file}" >&2
             return 0
@@ -191,7 +197,7 @@ uvm_detect_auto_activation_target() {
 
         UVM_AUTO_TARGET_PATH="$env_path"
         UVM_AUTO_TARGET_SOURCE="uvm:${env_name}"
-        UVM_AUTO_TARGET_ROOT="$(dirname "$uvmrc_file")"
+        uvm_parent_dir "$uvmrc_file" UVM_AUTO_TARGET_ROOT
         export UVM_AUTO_TARGET_PATH UVM_AUTO_TARGET_SOURCE UVM_AUTO_TARGET_ROOT
     fi
 }

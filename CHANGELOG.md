@@ -7,6 +7,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.3.6] — 2026-12-04
+
+### Changed
+- `uvm list` and `uvm list --json` avoid per-environment `basename`, `grep`, and subshell forks, and `uvm_json_escape` uses a fast path when strings contain no JSON control characters.
+- `uvm_parent_dir` writes directly to a caller variable via `printf -v`, and `.uvmrc` reading uses shell builtins instead of `head | tr`, reducing subshell forks in the shell auto-activation hook.
+- `scan_and_register_envs` computes the timestamp once per scan, and `init_uvm_config` skips `mkdir -p` when metadata directories already exist.
+
+### Fixed
+- Replaced all variable `printf` format strings with constant format strings and ANSI-C color definitions, fixing a format-string injection vector in the `.uvmrc` warning and removing all `SC2059` ShellCheck suppressions (now enforced in CI).
+
+---
+
 ## [1.3.5] — 2026-11-30
 
 ### Changed

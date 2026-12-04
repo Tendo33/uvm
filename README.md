@@ -6,7 +6,7 @@
 
 `uv` 很快，但它没有「按名字从任意目录激活一个共享环境」的概念。`uvm` 补上这一层，同时把所有 Python、虚拟环境和包操作都交给 `uv`。
 
-[![Version](https://img.shields.io/badge/version-1.3.5-F59E0B?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.6-F59E0B?style=flat-square)](CHANGELOG.md)
 [![Shell](https://img.shields.io/badge/Shell-Bash_3.2%2B_%7C_Zsh-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
 [![uv](https://img.shields.io/badge/uv-delegated-6C47FF?style=flat-square&logo=astral&logoColor=white)](https://docs.astral.sh/uv/)
 [![Platform](https://img.shields.io/badge/Linux_%7C_macOS_%7C_Git_Bash-0078D4?style=flat-square&logo=windows&logoColor=white)](#平台支持)

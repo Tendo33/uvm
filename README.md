@@ -1,70 +1,111 @@
 <div align="center">
 
-# uvm
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
+  <img alt="uvm" src="docs/assets/hero-light.svg" width="100%">
+</picture>
 
-**给 `uv` 加上命名、共享的环境层——不用 conda，也能有 conda 的工作流。**
+<br/>
 
-`uv` 很快，但它没有「按名字从任意目录激活一个共享环境」的概念。`uvm` 补上这一层，同时把所有 Python、虚拟环境和包操作都交给 `uv`。
+<p><strong>给 <code>uv</code> 加上命名、共享的环境管理层与按项目自动激活——获得 conda 的日常工作流，而不背负 conda 的运行时开销。</strong></p>
 
-[![Version](https://img.shields.io/badge/version-1.3.6-F59E0B?style=flat-square)](CHANGELOG.md)
-[![Shell](https://img.shields.io/badge/Shell-Bash_3.2%2B_%7C_Zsh-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
-[![uv](https://img.shields.io/badge/uv-delegated-6C47FF?style=flat-square&logo=astral&logoColor=white)](https://docs.astral.sh/uv/)
-[![Platform](https://img.shields.io/badge/Linux_%7C_macOS_%7C_Git_Bash-0078D4?style=flat-square&logo=windows&logoColor=white)](#平台支持)
+<p>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-1.3.6-7C3AED?style=flat-square&labelColor=18181B" alt="Version 1.3.6" /></a>
+  <a href="https://www.gnu.org/software/bash/"><img src="https://img.shields.io/badge/Shell-Bash_3.2%2B_%7C_Zsh-27272A?style=flat-square&labelColor=18181B&logo=gnubash&logoColor=E4E4E7" alt="Bash 3.2+ | Zsh" /></a>
+  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/uv-delegated-27272A?style=flat-square&labelColor=18181B&logo=astral&logoColor=E4E4E7" alt="Delegated to uv" /></a>
+  <a href="https://github.com/Tendo33/uvm/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Tendo33/uvm/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181B&color=27272A&logo=githubactions&logoColor=E4E4E7" alt="CI Status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3F3F46?style=flat-square&labelColor=18181B" alt="License MIT" /></a>
+</p>
 
-[![License](https://img.shields.io/badge/License-MIT-2EA043?style=flat-square)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/Tendo33/uvm/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/Tendo33/uvm/actions/workflows/ci.yml)
+<p>
+  <a href="#快速开始">快速开始</a> &nbsp;&middot;&nbsp;
+  <a href="#核心能力">核心能力</a> &nbsp;&middot;&nbsp;
+  <a href="#激活机制">激活机制</a> &nbsp;&middot;&nbsp;
+  <a href="#命令参考">命令参考</a>
+</p>
 
-[快速开始](#快速开始) · [激活机制](#激活是怎么发生的) · [命令参考](#完整命令参考) · [故障排查](#故障排查)
-
-<sub>中文 · [English](README_en.md)</sub>
-
-<img src="docs/screenshots/environments.webp" alt="多个命名环境排成树状，其中一条路径受信任并接入终端" width="760">
+<sub><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README_en.md">English</a></sub>
 
 </div>
 
 ---
 
-## 为什么用 uvm
+## 核心能力
 
-| 任务 | 不用 uvm | 用 uvm |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>01 · 命名与共享环境层</h3>
+      约 3,000 行纯 Bash 薄封装（<code>bin/</code> + <code>lib/</code>），把所有解释器创建与包管理全部委托给 <code>uv</code>，用单环境单文件原子元数据（<code>~/.config/uvm/envs.d/*.env</code>）实现跨目录按名激活。
+    </td>
+    <td width="50%" valign="top">
+      <h3>02 · 信任边界与自动激活</h3>
+      通过 <code>eval "$(uvm shell-hook)"</code> 接入终端，切换目录时单遍向上查找（带 <code>$PWD</code> 缓存）最近受信任的 <code>.venv</code> 或 <code>.uvmrc</code>；本地 <code>.venv</code> 必须显式 <code>uvm trust</code> 后才会自动 source。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>03 · 完整生命周期与镜像管理</h3>
+      覆盖 <code>create</code>、<code>run</code>、<code>rename</code>、<code>clone</code>、<code>export</code> / <code>import</code>（基于 <code>uv pip</code>，无需预装 <code>pip</code>），并支持在 <code>uv.toml</code> 中按标记块管理 PyPI 与 Python 解释器镜像。
+    </td>
+    <td width="50%" valign="top">
+      <h3>04 · 幂等配置与自检修复</h3>
+      shell RC 与 <code>uv.toml</code> 均以起止注释标记块写入，重装与卸载干净幂等；内置 <code>uvm doctor</code> 分组诊断、<code>uvm repair</code> 自动修复、hook 版本漂移提醒与 <code>uvm update</code> 同步更新。
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <img src="docs/screenshots/environments.webp" alt="多个命名环境排成树状，其中一条路径受信任并接入终端" width="760">
+  <br/>
+  <sub>多个命名共享环境与受信任项目本地 <code>.venv</code> 统一纳入 shell hook 调度</sub>
+</div>
+
+### 为什么用 uvm
+
+| 日常操作 | 仅用 `uv` | 使用 `uvm` |
 | --- | --- | --- |
 | 创建命名环境 | `uv venv ~/uv_envs/myenv --python 3.11` | `uvm create myenv --python 3.11` |
-| 按名字激活 | `source ~/uv_envs/myenv/bin/activate` | `uvm activate myenv` |
-| 按项目自动激活 | 手动 | `.uvmrc` 或受信任的 `.venv` |
-| 列出所有环境 | `ls ~/uv_envs` | `uvm list` |
-| 跨机器迁移环境 | 手动 | `uvm export` / `uvm import` |
+| 任意目录按名激活 | `source ~/uv_envs/myenv/bin/activate` | `uvm activate myenv` |
+| 进入项目自动切换 | 手动激活 | `.uvmrc` 或显式信任的 `.venv` |
+| 查看全部环境 | `ls ~/uv_envs` | `uvm list` / `uvm status --json` |
+| 跨机器迁移环境 | 手动导出与重建 | `uvm export` / `uvm import` |
 
-uvm 不替换 `uv`。它是一层很薄的 shell 封装（`bin/` 和 `lib/` 合计约 3000 行 Bash），管理环境元数据并提供 `uv` 刻意省略的激活机制。
+---
 
 ## 快速开始
 
+### 一键安装（非交互式）
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Tendo33/uvm/main/install.sh | bash -s -- -y
-source ~/.zshrc
+source ~/.zshrc   # Bash 用户改为 source ~/.bashrc
 ```
 
-第一条命令安装并写好 shell 配置（Bash 用户改成 `source ~/.bashrc`），重新加载后 `uvm` 就能用了。然后：
+### 基本用法
 
 ```bash
+# 创建并激活命名环境
 uvm create myenv --python 3.11
 uvm activate myenv
-python -m pip install requests
+
+# 在环境中安装包并查看状态
+uv pip install requests
+uvm status
+
+# 退出当前环境，或不激活直接执行单条命令
 uvm deactivate
+uvm run myenv python -V
 ```
 
-`uvm status` 随时能看到当前激活了哪个环境、环境目录在哪、一共记录了几个环境。
+> [!NOTE]
+> 运行要求：Bash ≥ 3.2 或 Zsh、已安装 [`uv`](https://docs.astral.sh/uv/)（交互式安装器可在 Linux / macOS 上自动协助安装 `uv`）。支持 Linux、macOS 与 Windows Git Bash；**不支持** PowerShell 与 CMD。
 
-## 环境要求
+<details>
+<summary><strong>更多安装方式、升级与卸载（Installation, Upgrade & Uninstall）</strong></summary>
 
-- Bash ≥ 3.2 或 Zsh
-- [`uv`](https://docs.astral.sh/uv/)（安装脚本可以在 Linux/macOS 上帮你装）
-- Linux、macOS，或装了 Git Bash 的 Windows
-
-PowerShell 和 CMD 不支持。
-
-## 安装
-
-### 交互式（首次安装推荐）
+### 交互式安装（首次推荐）
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Tendo33/uvm/main/install.sh -o install.sh
@@ -72,293 +113,175 @@ bash install.sh
 rm install.sh
 ```
 
-Windows（Git Bash）先在 PowerShell 里装好 uv：
+交互向导会询问默认环境目录、是否安装 `uv`、是否开启自动激活。Windows（Git Bash）请先在 PowerShell 中安装 `uv`：
 
-```bash
+```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-curl -fsSL https://raw.githubusercontent.com/Tendo33/uvm/main/install.sh -o install.sh
-bash install.sh
-rm install.sh
 ```
 
-向导会问环境目录、要不要装 `uv`、要不要开启自动激活。
-
-### 非交互式（CI / 脚本）
+### CI / 自定义参数安装
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Tendo33/uvm/main/install.sh | bash -s -- -y
+# 指定默认环境目录与 PyPI 镜像（非交互模式下缺少 uv 会直接报错）
 curl -fsSL https://raw.githubusercontent.com/Tendo33/uvm/main/install.sh | bash -s -- -y --envs-dir /path/to/envs
 curl -fsSL https://raw.githubusercontent.com/Tendo33/uvm/main/install.sh | bash -s -- -y --mirror https://pypi.tuna.tsinghua.edu.cn/simple
+
+# 本地克隆安装或跳过 shell hook
+git clone https://github.com/Tendo33/uvm.git && cd uvm
+bash install.sh --no-shell-hook
 ```
 
-非交互模式下缺 `uv` 是硬错误。`--mirror` / `--no-mirror` 控制 PyPI 镜像，默认不配置。
-
-安装脚本把 `uvm` 放进 `~/.local/bin`，库放进 `~/.local/lib/uvm`，配置放进 `~/.config/uvm`，并在 shell RC 里写标记块来管理 PATH 和 shell hook，所以重装和卸载都是干净的。
-
-### 自定义环境目录
+### 升级与卸载
 
 ```bash
-bash install.sh --envs-dir /path/to/envs
-```
-
-### 本地开发安装
-
-```bash
-git clone https://github.com/Tendo33/uvm.git
-cd uvm
-bash install.sh
-```
-
-### 升级
-
-```bash
-uvm update
+# 检查更新或升级（默认同时通过 uv self update 更新 uv）
 uvm update --check
-uvm update v1.2.3
+uvm update             # 升级 uvm 与 uv
+uvm update --no-uv     # 仅升级 uvm
+uvm update --uv        # 仅升级 uv
+uvm update v1.3.6      # 安装指定版本（拒绝降级）
+exec "$SHELL"          # 升级后重载 shell
+
+# 卸载（移除二进制、库、UVM_HOME 与标记块；保留虚拟环境与 uv）
+bash uninstall.sh
+bash uninstall.sh --force
+bash uninstall.sh --keep-shell-config
+UVM_HOME=/custom/path bash uninstall.sh --force
 ```
 
-升级后重开 shell：`exec "$SHELL"`。
+</details>
 
-## 激活是怎么发生的
+---
 
-`uvm` 从不自己管理解释器：每次 `create` 都走 `uv venv`，每个包操作都走 `uv pip`。它补的是围绕这些操作的环境登记和 shell 接入。
+## 激活机制
+
+`uvm` 不接管 Python 解释器或包解析：所有 `create` 走 `uv venv`，所有包操作走 `uv pip`，`uvm` 负责元数据登记、路径信任边界与当前 shell 的激活接入。
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#18181B', 'primaryTextColor': '#F4F4F5', 'primaryBorderColor': '#3F3F46', 'lineColor': '#71717A', 'secondaryColor': '#27272A', 'tertiaryColor': '#09090B', 'fontFamily': 'ui-sans-serif, system-ui, sans-serif'}}}%%
 flowchart LR
-    A[uvm create myenv<br/>--python 3.11] --> B[uv venv<br/>创建解释器]
-    B --> C[(元数据记录<br/>~/.config/uvm/envs.d/myenv.env)]
-    C --> D{如何激活}
-    D -->|uvm activate myenv| E[在当前 shell 里<br/>source .venv/bin/activate]
-    D -->|cd 进入项目| F[shell hook 找到<br/>.uvmrc 或受信任的 .venv]
-    F --> G{路径已受信任}
-    G -->|.uvmrc，由 uvm 管理| E
-    G -->|.venv，尚未信任| H[uvm trust<br/>显式确认]
-    H --> E
-    E --> I[在环境里使用 uv / pip<br/>UVM_ACTIVE_ENV 已设置]
+    A["uvm create myenv<br/>--python 3.11"] --> B["uv venv<br/>delegated creation"]
+    B --> C["Metadata Record<br/>~/.config/uvm/envs.d/myenv.env"]
+    C --> D["uvm shell-hook<br/>manual activate or cd hook"]
+    D --> E["Trust Boundary<br/>.uvmrc or trusted .venv"]
+    E --> F["Active Shell<br/>UVM_ACTIVE_ENV + uv / pip"]
 
-    classDef client fill:#3B82F6,stroke:#2563EB,color:#fff,stroke-width:2px
-    classDef service fill:#10B981,stroke:#059669,color:#fff,stroke-width:2px
-    classDef data fill:#8B5CF6,stroke:#7C3AED,color:#fff,stroke-width:2px
-    classDef choice fill:#F59E0B,stroke:#D97706,color:#fff,stroke-width:2px
-    classDef external fill:#F43F5E,stroke:#E11D48,color:#fff,stroke-width:2px
-
-    class A,E,I client
-    class B service
-    class C data
-    class D,G choice
-    class H external
+    classDef surface fill:#18181B,stroke:#3F3F46,color:#F4F4F5,stroke-width:1.2px
+    classDef accent fill:#7C3AED,stroke:#7C3AED,color:#FFFFFF,stroke-width:1.4px
+    class A,B,C,E,F surface
+    class D accent
 ```
 
-## 常用命令
+### 按目录自动激活
 
-覆盖日常九成的用法：
+开启 `eval "$(uvm shell-hook)"` 后，切换目录时单遍向上遍历并按以下优先级激活（离开项目树时自动退出）：
 
-| 命令 | 作用 |
-| --- | --- |
-| `uvm create myenv --python 3.11` | 创建命名环境 |
-| `uvm activate myenv` | 激活（需要 shell 集成） |
-| `uvm deactivate` | 退出当前环境 |
-| `uvm list` | 列出所有环境 |
-| `uvm status` | 一眼看到当前环境与配置 |
-| `uvm delete myenv` | 删除环境 |
-| `uvm run myenv python -V` | 不激活直接运行命令 |
-
-## 完整命令参考
-
-### create
+1. 最近的、已受信任的上层 `.venv`
+2. 最近的、上层 `.uvmrc`
 
 ```bash
-uvm create myenv
+# 方式 A：自动激活项目本地 .venv
+cd ~/project && uv venv && uvm trust
+
+# 方式 B：自动激活命名共享环境
+uvm create shared-311 --python 3.11
+echo "shared-311" > ~/project/.uvmrc
+```
+
+> [!IMPORTANT]
+> 本地 `.venv/bin/activate` 是可执行 shell 脚本。在你对其规范路径显式执行 `uvm trust` 之前，`uvm` 绝不会自动 source 它；删除环境（`uvm delete`）时也会同步清除该路径的信任记录。由 `uvm` 管理的 `.uvmrc` 命名环境无需额外信任步骤。
+
+---
+
+## 命令参考
+
+日常最高频命令：
+
+| 命令 | 说明 |
+| --- | --- |
+| `uvm create <name> [--python VER] [--path DIR]` | 创建命名环境并写入元数据 |
+| `uvm activate <name>` / `uvm deactivate` | 在当前 shell 激活或退出环境（依赖 shell hook） |
+| `uvm list [--all] [--json]` | 列出全部环境（当前激活项标绿色 `*`） |
+| `uvm status [--json]` | 一眼查看当前环境、目录与登记数量 |
+| `uvm run <name> <cmd...>` | 不切换当前 shell，直接在目标环境中执行命令 |
+| `uvm delete <name> [--force]` | 删除环境并清理对应路径的信任记录 |
+| `uvm doctor` / `uvm repair` | 分组检查安装健康度 / 清理过期元数据并重写 hook |
+
+> [!TIP]
+> 更多多环境协作、镜像配置与 CI 场景实战案例见 [docs/EXAMPLES.md](docs/EXAMPLES.md)。遇到 shell 集成或路径异常时优先运行 `uvm doctor`。
+
+<details>
+<summary><strong>完整命令参考（Full CLI Reference）</strong></summary>
+
+### 环境生命周期
+
+```bash
+# 创建、列出与状态查看
 uvm create myenv --python 3.12
 uvm create myenv --path /work/envs/myenv
-```
+uvm list --all          # 显示来源列（managed / discovered）
+uvm list --json         # JSON 数组输出
+uvm status --json       # {"active_env":...,"active_path":...,"envs_dir":...,"records":...}
 
-改文件系统之前先校验名字。用 `--path` 创建的环境同样有元数据，会出现在 `uvm list` 里。
-
-### activate / deactivate
-
-```bash
-uvm activate myenv
-uvm deactivate
-```
-
-需要 shell 集成（在 RC 里 `eval "$(uvm shell-hook)"`，安装脚本会自动加上）。
-
-### list
-
-```bash
-uvm list
-uvm list --all
-uvm list --json
-```
-
-`--all` 会多显示一列来源（managed / discovered）；`--json` 输出 JSON 数组。当前环境前面有绿色的 `*`。
-
-### status
-
-```bash
-uvm status
-uvm status --json
-```
-
-`--json` 输出形如 `{"active_env":"myenv","active_path":"...","envs_dir":"...","records":3}`。
-
-### delete
-
-```bash
-uvm delete myenv
-uvm delete myenv --force
-```
-
-拒绝删除当前激活的环境，并会清掉该路径的信任记录，之后在那里新建的 venv 不会被静默信任。
-
-### run
-
-```bash
-uvm run myenv python my_script.py
+# 运行、重命名、克隆与删除
 uvm run myenv pytest tests/
-```
+uvm rename myenv myenv-v2     # 仅改登记名，若有 .uvmrc 仍指向旧名会发出警告
+uvm clone myenv myenv-copy    # 通过 uv pip 迁移已安装包
+uvm delete myenv --force      # 拒绝删除当前激活环境，同时清理信任记录
 
-在环境里跑命令，不改变调用它的那个 shell。
-
-### rename
-
-```bash
-uvm rename myenv myenv-v2
-```
-
-只改登记的名字，不移动目录。当前目录树里还有 `.uvmrc` 指向旧名字时会给出警告。
-
-### clone
-
-```bash
-uvm clone myenv myenv-copy
-```
-
-复制源环境并通过 `uv pip` 迁移包。
-
-### export / import
-
-```bash
+# 导出与重建（走 uv pip freeze / install，无需环境预装 pip）
 uvm export myenv > requirements.txt
 uvm import restored --from requirements.txt
 ```
 
-走 `uv pip freeze` 和 `uv pip install`，不需要环境里预先有 `pip`。
-
-### trust / untrust
+### 信任、扫描与初始化
 
 ```bash
-uvm trust
-uvm trust /path
+uvm trust               # 信任当前目录的 .venv
+uvm trust /path/to/.venv
 uvm trust list
-uvm untrust
+uvm untrust /path/to/.venv
+
+uvm init                # 初始化配置、镜像并扫描登记默认目录已有环境
+uvm scan                # 扫描默认 UVM_ENVS_DIR 并登记
+uvm scan /path/to/envs  # 同 uvm register /path/to/envs
 ```
 
-本地 `.venv` 的激活脚本是可执行 shell 代码。在你显式信任它的规范路径之前，uvm 不会自动 source 它；由 uvm 管理的 `.uvmrc` 环境不需要这一步。
-
-### update
-
-```bash
-uvm update
-uvm update --check
-uvm update v1.2.3
-```
-
-拒绝降级。保留 `UVM_HOME`、`UVM_ENVS_DIR` 和自动激活偏好。
-
-### doctor
-
-```bash
-uvm doctor
-```
-
-分组显示安装健康度、shell hook 状态、当前环境、镜像配置和待处理的信任警告。出问题时先跑这个。
-
-### repair
-
-```bash
-uvm repair
-```
-
-清理过期元数据、重扫默认环境目录、重写 shell hook 块。不会删除有效环境。
-
-### init 与 scan
-
-```bash
-uvm init
-uvm scan
-uvm scan /path/to/envs
-uvm register /path/to/envs
-```
-
-`uvm init` 初始化配置、配置镜像，并把默认环境目录里已有的环境登记一遍，安装后手动跑一次可以补上历史环境。`uvm scan` 和 `uvm register` 是同一个动作：把指定目录（默认 `UVM_ENVS_DIR`）下发现的虚拟环境登记进 `uvm list`，并打印登记了几个。
-
-### config
+### 镜像与全局配置
 
 ```bash
 uvm config show
 uvm config get envs-dir
 uvm config set envs-dir ~/my-envs
+
+# PyPI 索引镜像（写入 uv.toml 的标记块）
 uvm config mirror set https://pypi.tuna.tsinghua.edu.cn/simple
 uvm config mirror show
 uvm config mirror remove
+
+# Python 解释器下载镜像（写入 uv.toml 的 python-install-mirror）
 uvm config python-mirror set https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone
 uvm config python-mirror show
 uvm config python-mirror remove
 ```
 
-`config mirror` 管 `uv pip install` 用的 PyPI 索引，`config python-mirror` 管 uv 下载解释器用的地址，两者都写进 uv 用户级的 `uv.toml`。如果文件里已经有同类但不受管理的设置，uvm 不会改动它。
+如果 `uv.toml` 中已存在同类型但非 `uvm` 管理的配置，uvm 会保持原样不做覆盖。
 
-## 更多示例
+</details>
 
-完整的多环境切换、镜像配置和 CI 用法见 [docs/EXAMPLES.md](docs/EXAMPLES.md)。
+<details>
+<summary><strong>配置路径、元数据与标记块（Configuration & Files）</strong></summary>
 
-## 自动激活
-
-在 shell RC 里加上（安装脚本会自动做）：
-
-```bash
-eval "$(uvm shell-hook)"
-```
-
-开启后，每次切换目录 uvm 都会找激活目标，优先级是：
-
-1. 最近的、已受信任的上层 `.venv`
-2. 最近的、上层 `.uvmrc`
-
-离开项目树时会退出自动激活的环境。
-
-### 自动激活项目里的 .venv
-
-```bash
-cd ~/project
-uv venv
-uvm trust
-cd ~/project/src
-```
-
-### 自动激活共享的命名环境
-
-```bash
-uvm create shared-311 --python 3.11
-echo "shared-311" > ~/project/.uvmrc
-cd ~/project/src
-```
-
-## 配置
-
-| 项 | 默认值 | 覆盖方式 |
+| 项目 | 默认路径 | 覆盖方式 |
 | --- | --- | --- |
 | `UVM_HOME` | `~/.config/uvm` | 安装前 export |
 | `UVM_ENVS_DIR` | `~/uv_envs` | `uvm config set envs-dir` |
-| 配置文件 | `~/.config/uvm/config` | — |
-| 元数据 | `~/.config/uvm/envs.d/*.env` | — |
+| 配置文件 | `~/.config/uvm/config` | 纯 `KEY="value"` 解析，不以 shell 执行 |
+| 环境元数据 | `~/.config/uvm/envs.d/*.env` | 单环境单文件，`mktemp` + `mv` 原子写入 |
 | uv 配置 | `~/.config/uv/uv.toml` | `XDG_CONFIG_HOME` |
+| 二进制与库 | `~/.local/bin/uvm`、`~/.local/lib/uvm` | — |
 
-配置文件是纯 `KEY="value"` 行，uvm 只解析，不执行。元数据每个环境一个文件，写 atomically（`mktemp` + `mv`）；旧版本的 `envs.json` 会迁移一次，之后不再写。
-
-安装脚本在 shell RC 里写的是带标记的稳定块：
+安装器在 shell RC 与 `uv.toml` 中使用稳定起止标记块保证幂等性：
 
 ```bash
 # >>> uvm path >>>
@@ -370,8 +293,6 @@ eval "$(uvm shell-hook)"
 # <<< uvm shell <<<
 ```
 
-这些标记让安装、修复、重装和卸载都是幂等的。`uv.toml` 里的镜像块同理：
-
 ```toml
 # >>> uvm mirror >>>
 [[index]]
@@ -380,68 +301,34 @@ default = true
 # <<< uvm mirror <<<
 ```
 
-`uvm doctor` 会打印 `uv.toml` 的最终路径。`UV_DEFAULT_INDEX` 和 `UV_PYTHON_INSTALL_MIRROR` 环境变量会覆盖上面的块，`uvm config show` 会在它们被设置时提示。
+环境变量 `UV_DEFAULT_INDEX` 与 `UV_PYTHON_INSTALL_MIRROR` 会覆盖上述镜像块，`uvm config show` 会在它们生效时提示。
 
-## 故障排查
+</details>
 
-**`uvm: command not found`**
+<details>
+<summary><strong>平台支持与故障排查（Platform & Troubleshooting）</strong></summary>
 
-```bash
-source ~/.zshrc
-uvm doctor
-```
+### 平台支持
 
-如果 `PATH ~/.local/bin` 显示 MISSING，重跑 `bash install.sh -y`。
-
-**`uvm activate` 提示需要 shell 集成**
-
-```bash
-uvm repair && source ~/.zshrc
-```
-
-**环境没出现在 `uvm list` 里**
-
-```bash
-uvm repair
-uvm list --all
-```
-
-**自动激活不生效**
-
-```bash
-uvm doctor
-uvm repair
-```
-
-**`uvm update` 之后 shell 还是旧版本**
-
-```bash
-exec "$SHELL"
-```
-
-## 平台支持
-
-| 平台 | 状态 |
+| 平台 | 支持状态 |
 | --- | --- |
 | Linux | 支持 |
 | macOS | 支持 |
-| Windows Git Bash | 支持（先在 PowerShell 装 uv） |
+| Windows Git Bash | 支持（需先在 PowerShell 安装 `uv`） |
 | PowerShell / CMD | 不支持 |
 
-## 卸载
+### 常见问题
 
-```bash
-bash uninstall.sh
-bash uninstall.sh --force
-bash uninstall.sh --keep-shell-config
-```
+- **`uvm: command not found`**：先执行 `source ~/.zshrc`（或 `~/.bashrc`），再运行 `uvm doctor`。若 `PATH ~/.local/bin` 显示缺失，重跑 `bash install.sh -y`。
+- **`uvm activate` 提示需要 shell 集成**：运行 `uvm repair && source ~/.zshrc`。
+- **已有环境未出现在 `uvm list`**：运行 `uvm repair` 或 `uvm scan`，并用 `uvm list --all` 检查。
+- **自动激活未触发**：运行 `uvm doctor` 检查 hook 状态与待处理的 `.venv` 信任提示。
+- **`uvm update` 后 shell 仍提示旧版本 hook**：执行 `exec "$SHELL"` 重载当前 shell。
 
-会移除 `~/.local/bin/uvm`、`~/.local/lib/uvm`、`UVM_HOME` 和 shell 里的标记块；你的虚拟环境和 `uv` 都保留。用了自定义 `UVM_HOME` 的话：
+</details>
 
-```bash
-UVM_HOME=/custom/path bash uninstall.sh --force
-```
+---
 
-## License
-
-MIT，见 [LICENSE](LICENSE)。
+<div align="center">
+  <sub>Licensed under <a href="LICENSE">MIT</a> &nbsp;·&nbsp; Built by <a href="https://github.com/Tendo33">Simon Sun (@Tendo33)</a></sub>
+</div>

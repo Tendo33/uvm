@@ -44,28 +44,24 @@ jobs:
             echo "::error::Add '# <reason>' after the shellcheck directive."
             exit 1
           fi
-
-  syntax:
-    name: Syntax Check (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v5
-      - name: Check Bash syntax
+      - name: Validate version declarations and retired paths
         run: |
-          bash -n bin/uvm
-          bash -n lib/uvm-config.sh
-          bash -n lib/uvm-core.sh
-          bash -n lib/uvm-shell-hooks.sh
-          bash -n install.sh
-          bash -n uninstall.sh
-          bash -n completions/uvm.bash
+          BIN_VERSION=$(sed -n 's/^UVM_VERSION="\([^"]*\)"/\1/p' bin/uvm)
+          INSTALL_VERSION=$(sed -n 's/^UVM_INSTALL_VERSION="\([^"]*\)"/\1/p' install.sh)
+          test -n "$BIN_VERSION"
+          test "$BIN_VERSION" = "$INSTALL_VERSION"
+          grep -q "^## \[${BIN_VERSION}\]" CHANGELOG.md
+          grep -q "${BIN_VERSION}" README.md
+          grep -q "${BIN_VERSION}" README_en.md
+          if grep -R -n '\[python-downloads\]' \
+              README.md README_en.md docs/EXAMPLES.md project_document lib; then
+            echo "Retired invalid [python-downloads] table is still documented or emitted"
+            exit 1
+          fi
+          if grep -R -n 'python.*-m pip' lib tests; then
+            echo "Retired python -m pip path is still present"
+            exit 1
+          fi
 
   bats:
     name: BATS (${{ matrix.os }}, uv ${{ matrix.uv-version }})
@@ -81,11 +77,19 @@ jobs:
         with:
           version: ${{ matrix.uv-version }}
           enable-cache: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/bats-core-v1.12.0
+          key: bats-core-v1.12.0-${{ runner.os }}
       - name: Install pinned bats-core
         run: |
-          git clone --depth 1 --branch v1.12.0 \
-            https://github.com/bats-core/bats-core.git "$RUNNER_TEMP/bats-core"
-          echo "$RUNNER_TEMP/bats-core/bin" >> "$GITHUB_PATH"
+          BATS_DIR="$HOME/.cache/bats-core-v1.12.0"
+          if [ ! -x "$BATS_DIR/bin/bats" ]; then
+            rm -rf "$BATS_DIR"
+            git clone --depth 1 --branch v1.12.0 \
+              https://github.com/bats-core/bats-core.git "$BATS_DIR"
+          fi
+          echo "$BATS_DIR/bin" >> "$GITHUB_PATH"
       - name: Run test suite
         run: bats tests/uvm.bats
 
@@ -102,6 +106,15 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+      - name: Check Bash syntax
+        run: |
+          bash -n bin/uvm
+          bash -n lib/uvm-config.sh
+          bash -n lib/uvm-core.sh
+          bash -n lib/uvm-shell-hooks.sh
+          bash -n install.sh
+          bash -n uninstall.sh
+          bash -n completions/uvm.bash
       - uses: astral-sh/setup-uv@v9.0.0
         with:
           version: ${{ matrix.uv-version }}
@@ -150,7 +163,7 @@ jobs:
             [[ "$(uvm config mirror show)" == *"$expected"* ]]
             [[ "$(uvm doctor)" == *"UV config file    : ${expected}"* ]]
             # uv itself must pick up the block: resolution has to hit the probe host.
-            compile_output="$(echo six | uv pip compile - --no-cache -q 2>&1 || true)"
+            compile_output="$(echo six | UV_HTTP_TIMEOUT=1 UV_HTTP_RETRIES=0 uv pip compile - --no-cache -q 2>&1 || true)"
             [[ "$compile_output" == *"uvm-mirror-probe.invalid"* ]]
 
             uvm config mirror remove
@@ -158,7 +171,7 @@ jobs:
 
             uvm config python-mirror set "https://uvm-python-probe.invalid/pbs"
             [[ "$(uvm config show)" == *"Python mirror     : https://uvm-python-probe.invalid/pbs"* ]]
-            install_output="$(UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/probe-python" uv python install --reinstall 3.9 2>&1 || true)"
+            install_output="$(UV_HTTP_TIMEOUT=1 UV_HTTP_RETRIES=0 UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/probe-python" uv python install --reinstall 3.9 2>&1 || true)"
             [[ "$install_output" == *"uvm-python-probe.invalid"* ]]
             uvm config python-mirror remove
             ! grep -q 'python-install-mirror' "$expected"
@@ -166,28 +179,3 @@ jobs:
 
           check_mirror
           XDG_CONFIG_HOME="$RUNNER_TEMP/xdg-config" check_mirror
-
-  consistency:
-    name: Release and documentation consistency
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Validate version declarations and retired paths
-        run: |
-          # Extract the declared version from the source of truth (bin/uvm)
-          BIN_VERSION=$(sed -n 's/^UVM_VERSION="\([^"]*\)"/\1/p' bin/uvm)
-          INSTALL_VERSION=$(sed -n 's/^UVM_INSTALL_VERSION="\([^"]*\)"/\1/p' install.sh)
-          test -n "$BIN_VERSION"
-          test "$BIN_VERSION" = "$INSTALL_VERSION"
-          grep -q "^## \[${BIN_VERSION}\]" CHANGELOG.md
-          grep -q "${BIN_VERSION}" README.md
-          grep -q "${BIN_VERSION}" README_en.md
-          if grep -R -n '\[python-downloads\]' \
-              README.md README_en.md docs/EXAMPLES.md project_document lib; then
-            echo "Retired invalid [python-downloads] table is still documented or emitted"
-            exit 1
-          fi
-          if grep -R -n 'python.*-m pip' lib tests; then
-            echo "Retired python -m pip path is still present"
-            exit 1
-          fi
